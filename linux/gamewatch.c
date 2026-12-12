@@ -81,7 +81,7 @@ static BOOL CALLBACK onTop(HWND h, LPARAM lp) {
   return TRUE;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   setvbuf(stdout, NULL, _IONBF, 0);
 
   /* Everything after our own name is the game's command line, as Wine built it. */
@@ -93,7 +93,7 @@ int main(void) {
     while (*cmd && *cmd != ' ') cmd++;
   }
   while (*cmd == ' ') cmd++;
-  if (!*cmd) {
+  if (!*cmd || argc < 2) {
     printf("FAIL: usage: gamewatch.exe <game.exe> [args...]\n");
     return 1;
   }
@@ -112,16 +112,12 @@ int main(void) {
   /* Name the image by its full path. Wine 10.0 no longer finds a bare name
    * in the current directory, where the launcher puts the game, and fails
    * with error 2. The command line stays as it is: gamesIn() in lib/lib.js
-   * finds games by the image name at its start. */
-  char image[MAX_PATH], full[MAX_PATH];
-  const char *end = *cmd == '"' ? strchr(cmd + 1, '"') : strchr(cmd, ' ');
-  const char *start = *cmd == '"' ? cmd + 1 : cmd;
-  size_t len = end ? (size_t)(end - start) : strlen(start);
-  if (len >= sizeof image) len = sizeof image - 1;
-  memcpy(image, start, len);
-  image[len] = 0;
-  if (!GetFullPathNameA(image, sizeof full, full, NULL)) strcpy(full, image);
-  if (!CreateProcessA(full, cmd, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+   * finds games by the image name at its start. argv[1] is that name with
+   * the C runtime's unquoting already done. */
+  char full[MAX_PATH];
+  DWORD n = GetFullPathNameA(argv[1], sizeof full, full, NULL);
+  const char *image = n > 0 && n < sizeof full ? full : NULL;
+  if (!CreateProcessA(image, cmd, NULL, NULL, FALSE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
     printf("FAIL: could not start the game (error %lu)\n", GetLastError());
     return 1;
   }
